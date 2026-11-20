@@ -1,10 +1,6 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 # Zhihu++ Agent Instructions
 
-本项目是隐私增强的知乎 Android 客户端，支持本地推荐算法、广告屏蔽、内容过滤。基于 Kotlin Multiplatform (KMP) 构建，共享模块支持 Android、JVM (桌面端) 和 iOS。
+本项目是隐私增强的知乎 Android 客户端，支持本地推荐算法、广告屏蔽、内容过滤。
 
 ## 经验总结
 
@@ -24,7 +20,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 任何功能开发或修复在新增测试前，必须先搜索并阅读覆盖同一模型、codec 和生产调用链的现有测试，确定缺少的断言后再决定是否新增。对同一契约增加字段或真实响应样本时，优先扩充已有测试；不得未查覆盖就按功能名另建测试类，也不得把用户要求合并测试误解成删除有效覆盖。具体判断与示例见 `.agents/skills/zhihu-pp-ai-slop-cleaner/SKILL.md` 的“新增测试前先检查已有覆盖”。
 
+### 登录续期
+
+登录续期统一使用移动端 refresh token 授权；自动触发、401 错误识别、账号归属、令牌轮换和并发冷却必须遵守 `docs/mobile-session-refresh.md`，不得恢复为仅凭启动间隔或任意 401 就刷新。
+
 ### Android UI 验证执行面
+
+手机正在运行原神或其他游戏，或用户正在工作时，严禁未经明确许可进行任何手机操作。即使手机已连接 ADB，或任务涉及手机问题，也必须先询问用户；用户未回复时不得操作手机，包括启动或切换应用、点击、输入、返回、截图、抓日志、安装和重启。等待回复期间应继续在电脑上编写验证代码、重放已取得的请求或分析已有证据，不能卡在询问处，也不能把未回复视为同意。
 
 允许临时用 instrument test 截图取证，但取图后必须恢复测试源码原状；不得把仅用于留图的测试、文件输出或“截图非空”断言留在提交中。需要长期保留的像素回归断言可以在内存中取图并检查像素。完整测试治理流程见 `.agents/skills/zhihu-instrument-test-governance/SKILL.md`。
 
@@ -48,6 +50,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 处理协议分析或功能复刻任务时，必须先结合当前项目上下文确认最终交付物是分析报告还是仓库内实现，再选择实验执行面。用户说“需要实验”只授权验证相关协议行为，不能自动扩大为操作外部设备或官方客户端；如果目标是复刻功能，应先在目标仓库定位账号模型、网络层和会话切换链路，再用可回滚的 HTTP 请求验证。例子：分析一个多身份功能时，应先确认是否要把账号列表、凭据轮换和状态刷新接进现有客户端，不能离开仓库去点另一个客户端的页面后才讨论实现。
 
 ### CI 修复完成条件
+
+用户要求修复升级后的兼容性时，必须保留明确的升级目标，不能擅自降级、撤销配套适配或屏蔽警告来冒充修复。依赖二进制不兼容应在依赖层适配并按 `docs/markdown-library-dependency.md` 发布、读回公共构件；无法完成时说明具体阻塞，不得静默改变目标。
 
 排查失败测试时，先审查测试是否覆盖真实产品契约，再决定修复测试环境。自建网页返回自设 Cookie，只能证明浏览器的通用行为，不能证明知乎登录、风控或会话链路正确；不得为这种缺少业务证据的用例扩建 CI 环境。协议验证应使用有来源的真实请求和响应，纯本地逻辑测试则必须把断言限制在本地契约内。
 
@@ -264,49 +268,21 @@ Markdown 及其 LaTeX、CodeHigh 支持模块使用已发布的 Maven 构件，�
 # 验证修改（必须按顺序执行）
 ./gradlew assembleLiteDebug  # 构建 lite 变体
 ./gradlew ktlintFormat        # 格式化代码
-
-# 运行单元测试
-./gradlew testLiteDebugUnitTest              # lite 变体单元测试
-./gradlew testFullDebugUnitTest              # full 变体单元测试
-./gradlew test --tests "*.SearchViewModelUrlTest"  # 运行单个测试类
-
-# 运行 Android Instrumented 测试（需要模拟器）
-./gradlew connectedLiteDebugAndroidTest      # lite 变体 instrumented 测试
-
-# 构建桌面端
-./gradlew :desktopApp:run                    # 运行桌面应用
-./gradlew :desktopApp:packageReleaseUberJarForCurrentOS  # 打包桌面 release jar
-
-# ktlint 检查（不自动修复）
-./gradlew ktlintCheck
 ```
 
 **重要**: 修改后必须先构建验证，再格式化，最后提交。
 
 ## 项目结构
 
-- **app**: Android 主应用（Jetpack Compose UI）
+- **app**: 主应用（Jetpack Compose UI）
     - `src/main`: 共享代码
     - `src/full`: Full variant（含 NLP）
     - `src/lite`: Lite variant（轻量级）
-- **shared**: Kotlin Multiplatform 共享模块
-    - `src/commonMain`: 跨平台代码（ViewModel、数据层、UI 组件）
-    - `src/androidMain`: Android 特定实现
-    - `src/jvmMain`: 桌面端 (JVM) 特定实现
-    - `src/iosMain`: iOS 特定实现（框架导出）
-- **desktopApp**: 桌面端应用入口
-- **sentence_embeddings**: Rust tokenizer（仅 full variant）
+- **Module**: `sentence_embeddings`（Rust tokenizer，仅 full variant）
 
 ### Build Variants
 - **lite**: 轻量版 (~4MB)，无 ML 功能，包名 `com.github.zly2006.zhplus.lite`
 - **full**: 完整版，含 HanLP NLP，包名 `com.github.zly2006.zhplus`
-
-### 多平台架构
-- 使用 Kotlin Multiplatform 共享业务逻辑
-- UI 层使用 Compose Multiplatform（shared 模块的 commonMain）
-- 数据库使用 Room（Android/JVM 共享）
-- 网络层使用 Ktor（跨平台）
-- 序列化使用 kotlinx.serialization
 
 ## 关键约定
 
