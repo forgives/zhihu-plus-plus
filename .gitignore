@@ -29,6 +29,9 @@ render.experimental.xml
 *.jks
 *.keystore
 
+# 本地签名构建脚本（内置签名密码，勿提交）
+/build-lite-release.sh
+
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
@@ -65,3 +68,7 @@ tools/zhihu-formula-corpus/
 
 # Local Maven publications are build inputs, never source dependencies.
 third_party/native-maven/
+
+# 本地工具配置与含密文档，勿入库
+.codebuddy/
+docs/build-guide.md

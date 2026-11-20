@@ -53,6 +53,18 @@ class MixedHomeFeedViewModel :
         isLoading = false
     }
 
+    override fun refresh(environment: PaginationEnvironment) {
+        android.resetPagination()
+        web.resetPagination()
+        super.refresh(environment)
+    }
+
+    override suspend fun pullToRefresh(environment: PaginationEnvironment) {
+        android.resetPagination()
+        web.resetPagination()
+        super.pullToRefresh(environment)
+    }
+
     override suspend fun recordContentInteraction(environment: ContentInteractionEnvironment, feed: Feed) {
         web.recordContentInteraction(environment, feed)
     }

@@ -253,10 +253,10 @@ open class SharedAndroidPaginationEnvironment(
         reverseBlock = settingsStore.getBoolean("reverseBlock", false),
     )
 
-    override fun localHistory(): List<NavDestination> = HistoryStorage(context).history
+    override fun localHistory(): List<NavDestination> = HistoryStorage.get(context).history
 
     override suspend fun postHistoryDestination(destination: NavDestination) {
-        HistoryStorage(context).add(destination)
+        HistoryStorage.get(context).add(destination)
     }
 
     override suspend fun isUserBlocked(userId: String): Boolean =
@@ -400,7 +400,7 @@ open class SharedAndroidPaginationEnvironment(
     }
 
     override suspend fun clearAllHistory() {
-        HistoryStorage(context).clearAndSave()
+        HistoryStorage.get(context).clearAndSave()
         postSigned("https://api.zhihu.com/read_history/batch_del") {
             contentType(KtorContentType.Application.Json)
             setBody(

@@ -27,7 +27,9 @@ import com.github.zly2006.zhihu.data.ZhihuJson
 import com.github.zly2006.zhihu.data.target
 import com.github.zly2006.zhihu.data.toFeedDisplayItemNavDestinationJson
 import com.github.zly2006.zhihu.navigation.Article
+import com.github.zly2006.zhihu.navigation.ArticleType
 import com.github.zly2006.zhihu.navigation.Pin
+import com.github.zly2006.zhihu.navigation.Question
 import com.github.zly2006.zhihu.navigation.resolveContent
 import com.github.zly2006.zhihu.util.jsonObject
 import com.github.zly2006.zhihu.viewmodel.ContentInteractionEnvironment
@@ -61,7 +63,8 @@ class AndroidHomeFeedViewModel :
     BaseFeedViewModel(),
     HomeFeedInteractionViewModel {
     override val initialUrl: String
-        get() = "https://api.zhihu.com/topstory/recommend"
+        // limit 让服务端一次多下发几张卡，避免首屏批次太小导致进入主页就触发翻页
+        get() = "https://api.zhihu.com/topstory/recommend?limit=10"
 
     public override suspend fun fetchFeeds(environment: PaginationEnvironment) {
         try {
@@ -279,6 +282,16 @@ fun parseMobileHomeFeedDisplayItem(card: JsonObject): FeedDisplayItem? {
     } else {
         null
     }
+    // 与 Feed.Target.stableTargetKey 同格式的跨来源标识，使网页端推荐流中的同一内容能被 addDisplayItems 去重
+    val contentKey = when (val destination = routeDest) {
+        is Article -> when (destination.type) {
+            ArticleType.Answer -> "answer:${destination.id}"
+            ArticleType.Article -> "article:${destination.id}"
+        }
+        is Question -> "question:${destination.questionId}"
+        is Pin -> "pin:${destination.id}"
+        else -> null
+    }
 
     return FeedDisplayItem(
         navDestinationJson = routeDest.toFeedDisplayItemNavDestinationJson(),
@@ -288,6 +301,7 @@ fun parseMobileHomeFeedDisplayItem(card: JsonObject): FeedDisplayItem? {
         title = title,
         details = "$footerText · 手机版推荐",
         feed = feed,
+        contentKey = contentKey,
     )
 }
 

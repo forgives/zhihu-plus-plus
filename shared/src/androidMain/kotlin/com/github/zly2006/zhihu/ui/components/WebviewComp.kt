@@ -80,9 +80,7 @@ import com.github.zly2006.zhihu.util.shareImage
 import com.github.zly2006.zhihu.util.signFetchRequest
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -115,7 +113,6 @@ private fun Context.navigateInMainActivity(destination: NavDestination, fallback
 /**
  * 获取最高清晰度的视频URL
  */
-@OptIn(DelicateCoroutinesApi::class)
 suspend fun getHighestQualityVideoUrl(context: Context, httpClient: HttpClient, videoId: String, contentId: String, contentType: String = "answer"): String? = try {
     fetchHighestQualityZhihuVideoUrl(
         httpClient = httpClient,
@@ -139,7 +136,6 @@ class CustomWebView : WebView {
     /**
      * Constructs a CustomWebView and prepare everything for displaying content, then call onLoad callback when ready.
      */
-    @OptIn(DelicateCoroutinesApi::class)
     constructor(context: Context, onLoad: (CustomWebView) -> Unit, useHardwareAcceleration: Boolean) : this(context) {
         if (useHardwareAcceleration) {
             setLayerType(LAYER_TYPE_HARDWARE, null)
@@ -184,13 +180,14 @@ class CustomWebView : WebView {
                         true
                     }
                     menu.add("保存图片").setOnMenuItemClickListener {
-                        GlobalScope.launch(Dispatchers.Main) {
+                        // 下载与落盘都是阻塞 IO，不能占用主线程
+                        findViewTreeLifecycleOwner()?.lifecycleScope?.launch(Dispatchers.IO) {
                             saveImageToGallery(context, androidZhihuAccountStore(context).client.httpClient(), url)
                         }
                         true
                     }
                     menu.add("分享图片").setOnMenuItemClickListener {
-                        GlobalScope.launch(Dispatchers.Main) {
+                        findViewTreeLifecycleOwner()?.lifecycleScope?.launch(Dispatchers.IO) {
                             shareImage(context, androidZhihuAccountStore(context).client.httpClient(), url)
                         }
                         true
@@ -202,6 +199,9 @@ class CustomWebView : WebView {
 
     var document: Document? = null
         private set
+
+    /** 上次通过 String 重载加载的正文，用于廉价的重复内容判断，避免每次重组都全文序列化比较。 */
+    private var lastBodyHtml: String? = null
     var contentId: String? = null
     internal var htmlClickListener: ((Element) -> Unit)? = null
         private set
@@ -318,8 +318,14 @@ class CustomWebView : WebView {
         document: Document,
         additionalStyle: String = "",
     ) {
+        if (this.document === document) {
+            // 调用方 remember 缓存了同一个 Document 实例，内容必然未变
+            return
+        }
         if (this.document?.html() == document.html()) {
             // same content
+            this.document = document
+            lastBodyHtml = null
             return
         }
         Log.i("CustomWebView", "Loading content for URL: $url with document title: ${document.title()}")
@@ -364,6 +370,7 @@ class CustomWebView : WebView {
             null,
         )
         this.document = document
+        lastBodyHtml = null
     }
 
     fun loadZhihu(
@@ -372,6 +379,10 @@ class CustomWebView : WebView {
         title: String,
         additionalStyle: String = "",
     ) {
+        // 字符串相等即可判定内容未变，跳过 Jsoup 重新解析与双重 html() 序列化
+        if (document != null && bodyHtml == lastBodyHtml) {
+            return
+        }
         loadZhihu(
             url = url,
             document = Jsoup.parse(bodyHtml).apply {
@@ -379,6 +390,7 @@ class CustomWebView : WebView {
             },
             additionalStyle = additionalStyle,
         )
+        lastBodyHtml = bodyHtml
     }
 
     override fun startActionMode(callback: ActionMode.Callback): ActionMode? =
@@ -432,7 +444,6 @@ class CustomWebView : WebView {
     }
 }
 
-@OptIn(DelicateCoroutinesApi::class)
 @Composable
 fun WebviewComp(
     modifier: Modifier = Modifier.wrapContentSize(),
@@ -492,7 +503,8 @@ fun WebviewComp(
                 view.stopLoading()
                 view.webChromeClient = null
                 view.clearHistory()
-                view.clearCache(true)
+                // 不 clearCache：HTTP 缓存是应用级共享的，逐 WebView 清空会导致
+                // 每次关闭文章后所有图片/字体重新下载；destroy() 不会保留页面级状态
                 view.destroy()
             }
         },

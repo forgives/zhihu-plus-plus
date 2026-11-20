@@ -34,9 +34,12 @@ data class FeedDisplayItem(
     val isQualityFiltered: Boolean = false,
     val content: String? = null,
     var raw: DataHolder.Content? = null,
+    /** 与 feed.target 一致的跨来源内容标识（如 "answer:123"），让 MIXED 模式的双路推荐能去重。 */
+    val contentKey: String? = null,
 ) {
     val stableKey: String
-        get() = navDestinationJson
+        get() = contentKey
+            ?: navDestinationJson
             ?: feed?.target?.stableTargetKey
             ?: "$title|${summary.orEmpty()}|$details"
 }

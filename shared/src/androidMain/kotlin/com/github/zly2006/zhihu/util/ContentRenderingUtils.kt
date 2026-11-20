@@ -41,6 +41,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 
 fun buildArticleExportHtml(
@@ -221,13 +223,16 @@ suspend fun saveImageToGallery(
         val response = httpClient.get(imageUrl)
         val bytes = response.readRawBytes()
         val fileName = imageUrl.toUri().lastPathSegment ?: "downloaded_image.jpg"
-        saveDownloadedImageToGallery(
-            context = context,
-            imageUrl = imageUrl,
-            contentTypeHeader = response.headers[HttpHeaders.ContentType],
-            displayName = fileName,
-            bytes = bytes,
-        )
+        // MediaStore 插入与写入是阻塞 IO，统一切到 IO 线程，保证任意调用方都不阻塞主线程
+        withContext(Dispatchers.IO) {
+            saveDownloadedImageToGallery(
+                context = context,
+                imageUrl = imageUrl,
+                contentTypeHeader = response.headers[HttpHeaders.ContentType],
+                displayName = fileName,
+                bytes = bytes,
+            )
+        }
         userMessages.showShortMessage("图片已保存到相册")
     } catch (e: Exception) {
         userMessages.showShortMessage("保存失败: ${e.message}")
@@ -247,17 +252,22 @@ suspend fun shareImage(
     try {
         val response = httpClient.get(imageUrl)
         val bytes = response.readRawBytes()
-        val shareDir = java.io.File(context.externalCacheDir, "share_images").apply { mkdirs() }
-        val file = java.io.File(shareDir, "share_${System.currentTimeMillis()}.jpg")
-        file.writeBytes(bytes)
-        val imageUri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-        val shareIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_STREAM, imageUri)
-            type = "image/jpeg"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // 文件落盘是阻塞 IO；startActivity 回到主线程执行
+        val shareIntent = withContext(Dispatchers.IO) {
+            val shareDir = java.io.File(context.externalCacheDir, "share_images").apply { mkdirs() }
+            val file = java.io.File(shareDir, "share_${System.currentTimeMillis()}.jpg")
+            file.writeBytes(bytes)
+            val imageUri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            Intent().apply {
+                action = Intent.ACTION_SEND
+                putExtra(Intent.EXTRA_STREAM, imageUri)
+                type = "image/jpeg"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
-        context.startActivity(Intent.createChooser(shareIntent, "分享图片"))
+        withContext(Dispatchers.Main) {
+            context.startActivity(Intent.createChooser(shareIntent, "分享图片"))
+        }
     } catch (e: Exception) {
         userMessages.showShortMessage("分享失败: ${e.message}")
     }

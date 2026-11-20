@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
@@ -187,6 +188,9 @@ actual fun ArticleWebViewContent(
     onDoubleTap: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    // 全文 Ksoup 解析只在内容变化时执行一次，避免每次重组重复解析整篇文章
+    val currentOnImageLoadFailed by rememberUpdatedState(onImageLoadFailed)
+    val preparedHtml = remember(html) { prepareContentDocument(html) { currentOnImageLoadFailed() } }
     WebviewComp(
         onDoubleTap = onDoubleTap,
         scrollState = scrollState,
@@ -207,7 +211,7 @@ actual fun ArticleWebViewContent(
         it.contentId = article.id.toString()
         it.loadZhihu(
             "https://www.zhihu.com/${article.type}/${article.id}",
-            prepareContentDocument(html, onImageLoadFailed),
+            preparedHtml,
             title,
         )
     }
@@ -262,12 +266,14 @@ actual fun rememberBlocklistRuleExporter(): BlocklistRuleExporter {
 
 @Composable
 actual fun ZhihuHtmlWebViewContent(html: String) {
+    // parse 一次并复用实例；loadZhihu 的恒等短路使其在重组时直接跳过
+    val document = remember(html) { Jsoup.parse(html) }
     WebviewComp {
         it.isVerticalScrollBarEnabled = false
         it.setupUpWebviewClient()
         it.loadZhihu(
             "https://www.zhihu.com",
-            Jsoup.parse(html),
+            document,
         )
     }
 }
@@ -354,10 +360,11 @@ actual fun QuestionDetailWebViewContent(
     questionId: Long,
     html: String,
 ) {
+    val document = remember(html) { Jsoup.parse(html) }
     WebviewComp {
         it.loadZhihu(
             "https://www.zhihu.com/question/$questionId",
-            Jsoup.parse(html),
+            document,
         )
     }
 }

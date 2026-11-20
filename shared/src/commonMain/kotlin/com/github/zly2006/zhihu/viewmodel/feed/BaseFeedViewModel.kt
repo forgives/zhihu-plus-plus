@@ -60,7 +60,16 @@ abstract class BaseFeedViewModel : PaginationViewModel<Feed>(typeOf<Feed>()) {
         super.refresh(environment)
     }
 
-    suspend fun pullToRefresh(environment: PaginationEnvironment) {
+    /**
+     * 重置翻页游标，让下一次 fetchFeeds 从初始 URL 重新开始。
+     * MIXED 模式的子源 ViewModel 各自持有 lastPaging，刷新时必须逐个重置，
+     * 否则"刷新"实际会继续旧推荐流的下一页。
+     */
+    fun resetPagination() {
+        lastPaging = null
+    }
+
+    open suspend fun pullToRefresh(environment: PaginationEnvironment) {
         isPullToRefresh = true
         displayItems.clear()
         if (isLoading) return

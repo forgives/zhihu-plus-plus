@@ -44,6 +44,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -159,15 +160,19 @@ class HomeFeedViewModel :
 
     override val initialUrl: String
 //        get() = "https://www.zhihu.com/api/v3/feed/topstory/recommend?desktop=true&limit=10"
-        get() = "https://api.zhihu.com/topstory/recommend"
+        // limit 让服务端一次多下发几张卡，避免首屏批次太小导致进入主页就触发翻页
+        get() = "https://api.zhihu.com/topstory/recommend?limit=10"
 
     init {
         allowGuestAccess = true
     }
 
     public override suspend fun fetchFeeds(environment: PaginationEnvironment) {
-        markItemsAsTouched(environment)
-        super.fetchFeeds(environment)
+        // touch 上报只影响服务端的已读去重，不该阻塞下一页的获取；两者并发，翻页延迟不再叠加一个上报 RTT
+        coroutineScope {
+            launch { markItemsAsTouched(environment) }
+            super.fetchFeeds(environment)
+        }
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -263,13 +268,21 @@ class HomeFeedViewModel :
             val currentTouchItems = displayItems
                 .asSequence()
                 .filterNot { it.isFiltered }
-                .mapNotNull { it.feed?.target }
-                .mapNotNull { target ->
-                    when (target) {
-                        is Feed.AnswerTarget -> "answer" to target.id.toString()
-                        is Feed.ArticleTarget -> "article" to target.id.toString()
-                        is Feed.PinTarget -> "pin" to target.id.toString()
-                        else -> null
+                .mapNotNull { item ->
+                    item.feed?.target?.let { target ->
+                        when (target) {
+                            is Feed.AnswerTarget -> "answer" to target.id.toString()
+                            is Feed.ArticleTarget -> "article" to target.id.toString()
+                            is Feed.PinTarget -> "pin" to target.id.toString()
+                            else -> null
+                        }
+                        // 手机版来源的卡片没有 feed.target，从跨来源 contentKey 推导，
+                        // 补全服务端已读信号，减少混合推荐流的重复内容
+                    } ?: item.contentKey?.let { contentKey ->
+                        when (val type = contentKey.substringBefore(':')) {
+                            "answer", "article", "pin" -> type to contentKey.substringAfter(':')
+                            else -> null
+                        }
                     }
                 }.toList()
             val untouchedItemSet = currentTouchItems - reportedTouchedItems

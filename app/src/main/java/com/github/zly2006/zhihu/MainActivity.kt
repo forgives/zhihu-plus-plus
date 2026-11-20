@@ -91,10 +91,7 @@ import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordSemanticMatcher
 import com.github.zly2006.zhihu.viewmodel.filter.androidKeywordWeightExtractor
 import com.github.zly2006.zhihu.viewmodel.filter.getContentFilterDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -142,9 +139,12 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdgeCompat()
         super.onCreate(savedInstanceState)
-        clearShareImageCache(this)
+        // 清理分享图片缓存是递归删除的磁盘 IO，放到 IO 线程，避免拖慢启动
+        lifecycleScope.launch(Dispatchers.IO) {
+            clearShareImageCache(this@MainActivity)
+        }
         continuousUsageReminderManager = ContinuousUsageReminderManager(this)
-        history = HistoryStorage(this)
+        history = HistoryStorage.get(this)
         AccountData.loadData(this)
         AndroidThemeSettings.initialize(this)
         androidKeywordSemanticMatcher = NlpServiceKeywordSemanticMatcher
@@ -251,8 +251,7 @@ class MainActivity : ComponentActivity() {
 
         // 自动检查更新（在应用启动时）
         if (savedInstanceState == null) {
-            @OptIn(DelicateCoroutinesApi::class)
-            GlobalScope.launch {
+            lifecycleScope.launch(Dispatchers.IO) {
                 try {
                     UpdateManager.autoCheckForUpdate(this@MainActivity)
                 } catch (e: Exception) {
@@ -439,7 +438,7 @@ class MainActivity : ComponentActivity() {
                 }
                 else -> error("Unsupported content type for video: $current")
             }
-            CoroutineScope(Dispatchers.Main).launch {
+            lifecycleScope.launch {
                 val videoUrl = getHighestQualityVideoUrl(this@MainActivity, httpClient, route.id.toString(), contentId, contentType)
                 if (videoUrl == null) {
                     androidUserMessageSink(this@MainActivity).showShortMessage("获取视频链接失败")
