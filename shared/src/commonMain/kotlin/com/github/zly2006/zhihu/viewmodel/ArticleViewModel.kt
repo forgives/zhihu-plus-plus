@@ -281,7 +281,12 @@ class ArticleViewModel(
                             )
                             attachment = answer.attachment
                             authorBio = answer.author.headline
-                            authorAvatarSrc = answer.author.avatarUrl
+                            // 头像已从 feed 卡片预填且正在展示；详情接口返回的头像变体 URL 与 feed 不同，
+                            // 直接覆盖会让 AsyncImage 换 model 触发重载，赞同信息到达时头像"闪一下"。
+                            // 仅在缺失时补齐（直接从历史/无作者来源进入的场景）。
+                            if (authorAvatarSrc.isBlank()) {
+                                authorAvatarSrc = answer.author.avatarUrl
+                            }
                             authorBadge = answer.author.badgeV2.officialBadge()
                             voteUpCount = answer.voteupCount
                             votersTotal = answer.voteupCount
@@ -369,7 +374,10 @@ class ArticleViewModel(
                             authorUrlToken = article.author.urlToken
                             authorName = article.author.name
                             authorBio = article.author.headline
-                            authorAvatarSrc = article.author.avatarUrl
+                            // 同回答分支：头像已从列表预填时不覆盖，避免 AsyncImage 换 model 重载闪烁。
+                            if (authorAvatarSrc.isBlank()) {
+                                authorAvatarSrc = article.author.avatarUrl
+                            }
                             authorBadge = article.author.badgeV2.officialBadge()
                             voteUpState = VoteUpState.from(article.reaction?.relation?.vote)
                             updatedAt = article.updated
