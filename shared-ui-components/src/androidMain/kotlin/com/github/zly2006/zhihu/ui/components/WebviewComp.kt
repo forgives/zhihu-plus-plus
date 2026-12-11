@@ -356,18 +356,16 @@ class CustomWebView : WebView {
         additionalStyle: String = "",
     ) {
         val languageTag = AppLocale.languageTag
-        if (this.document === document) {
-            // 调用方 remember 缓存了同一个 Document 实例，内容必然未变
-            return
-        }
-        if (this.document?.html() == document.html()) {
+        // 文档缓存只跳过正文加载；语言变化仍需同步到已显示的页面。
+        if (this.document === document || this.document?.html() == document.html()) {
             if (articleLanguageTag != languageTag) {
                 evaluateJavascript("document.querySelector('html[data-zhplus-reader]')?.setAttribute('lang', '$languageTag')", null)
                 articleLanguageTag = languageTag
             }
-            // same content：记下实例，让后续重组命中上面的恒等短路，不再全文序列化比较
-            this.document = document
-            lastBodyHtml = null
+            if (this.document !== document) {
+                this.document = document
+                lastBodyHtml = null
+            }
             return
         }
         articleLanguageTag = languageTag
@@ -425,7 +423,9 @@ class CustomWebView : WebView {
         additionalStyle: String = "",
     ) {
         // 字符串相等即可判定内容未变，跳过 Jsoup 重新解析与双重 html() 序列化
-        if (document != null && bodyHtml == lastBodyHtml) {
+        val cachedDocument = document
+        if (cachedDocument != null && bodyHtml == lastBodyHtml) {
+            loadZhihu(url, cachedDocument, additionalStyle)
             return
         }
         loadZhihu(
