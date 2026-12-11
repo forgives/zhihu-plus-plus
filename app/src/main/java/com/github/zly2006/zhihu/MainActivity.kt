@@ -19,7 +19,9 @@ package com.github.zly2006.zhihu
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.app.Application
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration

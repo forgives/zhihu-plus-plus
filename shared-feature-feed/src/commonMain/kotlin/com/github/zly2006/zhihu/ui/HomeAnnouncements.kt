@@ -19,6 +19,8 @@ package com.github.zly2006.zhihu.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowCircleUp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.github.zly2006.zhihu.i18n.FeedStrings
 import com.github.zly2006.zhihu.navigation.Account
 import com.github.zly2006.zhihu.navigation.Navigator
