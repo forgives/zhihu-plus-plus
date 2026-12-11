@@ -125,18 +125,20 @@ kotlin {
             implementation(libs.ktor.client.mock)
         }
         androidMain {
-            dependsOn(tiqianMathMain)
             configureAndroidVariant()
+            // Fork：Lite 包不含提椠引擎（公式走 HRM 默认渲染，无自定义数学字体）；
+            // Full 保留提椠，依赖官方 snapshot 制品。
             if (project.zhihuAndroidVariant == "full") {
+                dependsOn(tiqianMathMain)
                 kotlin.srcDir("src/tiqianMarkdownMain/kotlin")
                 dependencies {
+                    implementation(libs.tiqian.compose)
+                    implementation(libs.tiqian.math.android.font)
                     implementation(libs.tiqian.markdown.compose)
                     implementation(libs.tiqian.math.font.stix)
                 }
             }
             dependencies {
-                implementation(libs.tiqian.compose)
-                implementation(libs.tiqian.math.android.font)
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.androidx.lifecycle.livedata.ktx)

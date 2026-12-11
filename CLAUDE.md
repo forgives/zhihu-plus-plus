@@ -50,6 +50,9 @@
 
 - **按改动选择最小验证范围，只保留值得长期回归的测试。** 文档和注释核对内容、引用与 diff；代码按需编译受影响的模块和目标。不默认打包、安装、全仓格式化或新增测试。长期回归的准入和清理见[测试与 CI 职责](docs/development.md#测试与-ci-职责)，修复问题或允许 mock 不等于必须新增永久用例。
 - 构建环境见[开发说明](docs/development.md#构建环境)；确需验证两种 Android 变体时，Full/Lite [分开构建](docs/development.md#android-变体)。未发布 API 的构建模式见[上游补丁维护](docs/development.md#构建入口)。
+- **fork 依赖与打包分歧（forg 分支）**：`settings.gradle.kts` 不使用上游 lock/补丁/Haxe 生成流程，打包不需要 `ZHIHU_TIQIAN_TOOLCHAIN`；`gradle/upstream-sources.lock.json`、`gradle/upstream-patches/` 与 `gradle/prepare-upstream-sources.py` 保留在仓但不参与构建，[上游补丁维护](docs/development.md#上游补丁维护)描述的是上游流程，不适用于本 fork。合并上游 `settings.gradle.kts` 时保留 fork 删减，不恢复打包守卫与 `includeBuild` 接线。`org.tiqian` 依赖（Full/桌面）取 Central snapshot 仓的官方发布制品。
+- **Android Lite 不含提椠引擎**：不依赖任何 `org.tiqian` 制品，公式经 HRM 默认渲染（KaTeX 字体包），无自定义数学字体入口；unavailable actual 在 `shared-ui-base/src/androidLite`，提椠依赖与选择菜单在 `androidFull`。Lite 改动不得重新引入 `org.tiqian` 引用；移除/恢复提椠时同步核对 `MathFontImport` 的 expect/actual 成套性。
+- 合并上游后先完整编译受影响变体（至少各共享模块 `compileAndroidMain` 与 app 对应 variant 编译）再报成功：合并可能在保留 fork 优化的文件里丢失 import，部分编译会逐个暴露错误。
 - 设备验证只用获准且匹配的 AVD，不用真机；明确 `ANDROID_SERIAL`，未指定时仅接受唯一连接设备。不自行创建 AVD、下载系统镜像、重启共享 ADB 或清应用数据。按需使用 [Android 部署](.agents/skills/launch-on-device/SKILL.md)、[UI 测试](.agents/skills/ui-test/SKILL.md)或 [macOS 离屏调试](.agents/skills/background-ui-debug/SKILL.md)。
 - UI 检查从实际入口开始，按当前语义定位并等待目标状态，不以固定延时代替业务终态。布局看目标截图，真实窗口和输入法不能用离屏回调替代。独立文案与操作评估使用[界面可用性评审](.agents/skills/ui-usability-review/SKILL.md)。
 - 发布桌面包需启动至初始化路径，核对资源、ServiceLoader、反射及 JNI 保留；图片导出检查实际绘制与 DPI。构建成功、进程存活、图片非空都不能代替行为通过。资源缺失查生成、聚合和 staging，不换图标或删调用掩盖。
