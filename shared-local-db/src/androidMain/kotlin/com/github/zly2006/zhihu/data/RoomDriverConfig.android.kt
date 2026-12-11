@@ -17,8 +17,6 @@
 
 package com.github.zly2006.zhihu.data
 
-import androidx.room3.RoomDatabase
-import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.room.RoomDatabase
 
-actual fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T> =
-    setDriver(AndroidSQLiteDriver())
+actual fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T> = this

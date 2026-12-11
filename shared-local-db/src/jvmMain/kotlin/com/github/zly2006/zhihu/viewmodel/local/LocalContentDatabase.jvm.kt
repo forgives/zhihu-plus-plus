@@ -17,9 +17,12 @@
 
 package com.github.zly2006.zhihu.viewmodel.local
 
-import androidx.room3.Room
+import androidx.room.Room
 import java.io.File
 
-fun openLocalContentDatabase(databaseFile: File): RoomLocalContentDatabase = buildLocalContentDatabase(
-    Room.databaseBuilder<RoomLocalContentDatabase>(name = databaseFile.absolutePath),
-)
+fun getLocalContentDatabase(databaseFile: File): LocalContentDatabase =
+    buildLocalContentDatabase(
+        Room.databaseBuilder<LocalContentDatabase>(
+            name = databaseFile.absolutePath,
+        ),
+    )

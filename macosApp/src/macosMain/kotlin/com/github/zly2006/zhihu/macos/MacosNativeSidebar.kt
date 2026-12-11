@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.zly2006.zhihu.i18n.HostStrings
+import com.github.zly2006.zhihu.platform.MacosUserMessageHost
 import com.github.zly2006.zhihu.platform.macosContentAreaInsetState
-import com.github.zly2006.zhihu.ui.LocalNativeReadingImmersiveMode
 import com.github.zly2006.zhihu.ui.MacosWindowChrome
 import com.github.zly2006.zhihu.ui.MacosWindowNavigationItem
 import kotlinx.cinterop.ObjCAction
@@ -94,42 +92,34 @@ internal fun MacosNativeWindowChrome(
     content: @Composable (Modifier) -> Unit,
 ) {
     var sidebarVisible by remember { mutableStateOf(true) }
-    var readingImmersive by remember { mutableStateOf(false) }
-    val setReadingImmersive = remember { { value: Boolean -> readingImmersive = value } }
     val sidebarInset by animateDpAsState(
-        targetValue = if (sidebarVisible && !readingImmersive) SIDEBAR_WIDTH.dp else 0.dp,
+        targetValue = if (sidebarVisible) SIDEBAR_WIDTH.dp else 0.dp,
         animationSpec = tween(durationMillis = 240),
         label = "macos-sidebar-content-inset",
     )
 
     SideEffect {
         macosContentAreaInsetState.value = sidebarInset
-        window.toolbar?.visible = !readingImmersive
-    }
-    DisposableEffect(window) {
-        onDispose { window.toolbar?.visible = true }
     }
 
     Box(Modifier.fillMaxSize()) {
         val contentAreaModifier = Modifier.padding(start = sidebarInset)
-        Box(contentAreaModifier) {
-            CompositionLocalProvider(LocalNativeReadingImmersiveMode provides setReadingImmersive) {
-                content(Modifier.fillMaxSize())
-            }
+        MacosUserMessageHost(modifier = contentAreaModifier) {
+            content(Modifier.fillMaxSize())
         }
     }
 
     MacosNativeSidebar(
         window = window,
         items = chrome.navigationItems,
-        visible = sidebarVisible && !readingImmersive,
+        visible = sidebarVisible,
     )
     MacosNativeToolbar(
         window = window,
         leadingActions = listOf(
             MacosNativeToolbarAction(
                 identifier = "sidebar",
-                label = HostStrings.sidebar,
+                label = "侧栏",
                 systemSymbolName = "sidebar.left",
                 action = { sidebarVisible = !sidebarVisible },
             ),

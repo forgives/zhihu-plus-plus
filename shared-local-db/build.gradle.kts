@@ -15,70 +15,86 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import buildlogic.configureAppleTargets
-import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
-import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinWasmJsTargetDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    id("zhihu.kmp-conventions")
-    alias(libs.plugins.kotlin.plugin.serialization)
-    alias(libs.plugins.android.kmp.library)
-    alias(libs.plugins.ksp)
-    id("zhihu.formatting")
+    kotlin("multiplatform")
+    kotlin("plugin.serialization")
+    id("com.android.kotlin.multiplatform.library")
+    id("com.google.devtools.ksp")
+    id("org.jlleitschuh.gradle.ktlint")
+}
+
+ktlint {
+    android.set(true)
+    outputToConsole.set(true)
+    enableExperimentalRules.set(true)
+    filter {
+        exclude("**/generated/**")
+        exclude("**/build/**")
+        exclude("build/generated/**")
+        exclude("**/build/generated/ksp/**")
+        exclude("**/ksp/**")
+        exclude { it.file.absolutePath.contains("/build/generated/") }
+    }
 }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
 }
 
 kotlin {
-    android {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    androidLibrary {
         namespace = "com.github.zly2006.zhihu.shared.localdb"
+        compileSdk = 37
         minSdk = 27
+
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_21
+        }
     }
     jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_21
+        }
     }
 
-    targets.named<KotlinWasmJsTargetDsl>("wasmJs") {
-        browser()
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "SharedLocalDb"
+            isStatic = true
+        }
     }
-    configureAppleTargets("SharedLocalDb")
-    applyDefaultHierarchyTemplate()
+    macosArm64()
 
     sourceSets {
-        val nonWebMain =
-            create("nonWebMain") {
-                dependsOn(commonMain.get())
-                dependencies {
-                    api(libs.room.runtime)
-                    implementation(libs.sqlite.async)
-                }
-            }
-        androidMain.get().dependsOn(nonWebMain)
-        jvmMain.get().dependsOn(nonWebMain)
-        findByName("nativeMain")?.dependsOn(nonWebMain)
         commonMain.dependencies {
-            api(project(":shared-storage-api"))
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.kotlinx.serialization.json)
+            api("androidx.room:room-runtime:2.8.4")
+            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
         }
-        androidMain.dependencies {
-            implementation(libs.sqlite.framework)
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         jvmMain.dependencies {
-            implementation(libs.sqlite.bundled)
+            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
         }
-        findByName("nativeMain")?.dependencies {
-            implementation(libs.sqlite.bundled)
+        nativeMain.dependencies {
+            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
         }
     }
 }
 
 dependencies {
-    add("kspAndroid", libs.room.compiler)
-    add("kspJvm", libs.room.compiler)
-    kotlin.targets.withType<KotlinNativeTarget>().forEach { target ->
-        add("ksp${target.name.replaceFirstChar(Char::uppercaseChar)}", libs.room.compiler)
-    }
+    add("kspAndroid", "androidx.room:room-compiler:2.8.4")
+    add("kspJvm", "androidx.room:room-compiler:2.8.4")
+    add("kspMacosArm64", "androidx.room:room-compiler:2.8.4")
 }

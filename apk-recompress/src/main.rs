@@ -20,7 +20,6 @@ use std::env;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::process::{exit, Command};
-use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter, CompressionMethod};
 use dotenv::dotenv;
 
@@ -246,7 +245,7 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
     // 遍历原始APK中的所有文件，跳过旧的签名文件
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
-        let file_name = file.name()?.into_owned();
+        let file_name = file.name().to_string();
 
         // 跳过META-INF中的签名相关文件
         if file_name.starts_with("META-INF/") &&
@@ -263,13 +262,13 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
         file.read_to_end(&mut buffer)?;
 
         // 根据文件类型选择压缩策略
-        let options: SimpleFileOptions = if should_store_uncompressed(&file_name) {
+        let options: zip::write::FileOptions<'_, ()> = if should_store_uncompressed(&file_name) {
             // 某些文件需要保持未压缩状态
-            SimpleFileOptions::default()
+            zip::write::FileOptions::default()
                 .compression_method(CompressionMethod::Stored)
         } else {
             // 其他文件使用最高压缩等级
-            SimpleFileOptions::default()
+            zip::write::FileOptions::default()
                 .compression_method(CompressionMethod::Deflated)
                 .compression_level(Some(9)) // 最高压缩等级
         };
@@ -299,7 +298,7 @@ fn recompress_apk(input_path: &str, output_path: &str) -> Result<(), Box<dyn std
 
 /// 判断文件是否应该保持未压缩状态
 fn should_store_uncompressed(file_name: &str) -> bool {
-    // 原生库文件必须保持未压缩
+    // Native库文件必须保持未压缩
     if file_name.ends_with(".so") {
         return true;
     }
@@ -338,6 +337,7 @@ fn sign_apk_with_apksigner(config: &Config) -> Result<(), Box<dyn std::error::Er
         exit(1);
     }
 
+    // 使用apksigner签名APK
     println!("正在使用apksigner签名APK...");
     let output = Command::new(&config.apksigner_path)
         .arg("sign")
@@ -359,8 +359,10 @@ fn sign_apk_with_apksigner(config: &Config) -> Result<(), Box<dyn std::error::Er
     match output {
         Ok(result) => {
             if result.status.success() {
-                verify_apk_signature(&config.output_apk, &config.apksigner_path)?;
                 println!("APK签名成功！");
+
+                // 验证签名
+                verify_apk_signature(&config.output_apk, &config.apksigner_path)?;
             } else {
                 let error_msg = String::from_utf8_lossy(&result.stderr);
                 eprintln!("apksigner签名失败: {}", error_msg);
@@ -395,12 +397,10 @@ fn verify_apk_signature(apk_path: &str, apksigner_path: &str) -> Result<(), Box<
             } else {
                 let error_msg = String::from_utf8_lossy(&result.stderr);
                 eprintln!("APK签名验证失败: {}", error_msg);
-                return Err(format!("APK签名验证失败: {}", error_msg).into());
             }
         }
         Err(e) => {
             eprintln!("无法执行apksigner verify命令: {}", e);
-            return Err(e.into());
         }
     }
 

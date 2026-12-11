@@ -26,9 +26,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,11 +36,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,22 +51,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.github.zly2006.zhihu.QRCodeScanActivity.Companion.LOGIN_PREFIX
-import com.github.zly2006.zhihu.i18n.HostStrings
-import com.github.zly2006.zhihu.runtime.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.platform.rememberUserMessageSink
+import com.github.zly2006.zhihu.theme.LocalUiStyle
+import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.ZhihuTheme
+import com.github.zly2006.zhihu.theme.liquidGlassSemanticTokens
 import com.github.zly2006.zhihu.ui.components.AppAlertDialog
 import com.github.zly2006.zhihu.ui.components.AppButton
-import com.github.zly2006.zhihu.ui.components.AppCompactTopBar
-import com.github.zly2006.zhihu.ui.components.AppDimens
-import com.github.zly2006.zhihu.ui.components.AppOverlayHost
+import com.github.zly2006.zhihu.ui.components.AppCard
+import com.github.zly2006.zhihu.ui.components.AppIconButton
 import com.github.zly2006.zhihu.ui.components.AppScaffold
 import com.github.zly2006.zhihu.ui.components.AppTextButton
+import com.github.zly2006.zhihu.ui.components.AppTopAppBar
 import com.github.zly2006.zhihu.util.clipboardManager
 import com.github.zly2006.zhihu.util.enableEdgeToEdgeCompat
 import com.journeyapps.barcodescanner.ScanContract
@@ -82,21 +80,19 @@ class QRCodeScanActivity : ComponentActivity() {
 
         setContent {
             ZhihuTheme {
-                /** Miuix 结果弹窗使用同树 OverlayDialog，独立 Activity 也必须提供宿主。 */
-                AppOverlayHost {
-                    QRCodeScanScreen(
-                        onBack = { finish() },
-                        onScanResult = { result ->
-                            if (result.startsWith(LOGIN_PREFIX)) {
-                                val resultIntent = Intent().apply {
-                                    putExtra(EXTRA_SCAN_RESULT, result)
-                                }
-                                setResult(RESULT_OK, resultIntent)
+                QRCodeScanScreen(
+                    onBack = { finish() },
+                    onScanResult = { result ->
+                        // 仅当是知乎登陆URL，返回扫描结果
+                        if (result.startsWith(LOGIN_PREFIX)) {
+                            val resultIntent = Intent().apply {
+                                putExtra(EXTRA_SCAN_RESULT, result)
                             }
-                            finish()
-                        },
-                    )
-                }
+                            setResult(RESULT_OK, resultIntent)
+                        }
+                        finish()
+                    },
+                )
             }
         }
     }
@@ -107,6 +103,7 @@ class QRCodeScanActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QRCodeScanScreen(
     onBack: () -> Unit,
@@ -127,15 +124,17 @@ private fun QRCodeScanScreen(
         )
     }
 
+    // 权限请求
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted ->
         hasCameraPermission = isGranted
         if (!isGranted) {
-            userMessages.showShortMessage(HostStrings.scanCameraRequired)
+            userMessages.showShortMessage("需要相机权限才能扫描二维码")
         }
     }
 
+    // 二维码扫描器
     val scanLauncher = rememberLauncherForActivityResult(
         contract = ScanContract(),
     ) { result: ScanIntentResult ->
@@ -151,9 +150,13 @@ private fun QRCodeScanScreen(
 
     AppScaffold(
         topBar = {
-            AppCompactTopBar(
-                title = HostStrings.scanLogin,
-                onBack = onBack,
+            AppTopAppBar(
+                title = { Text("扫码登录") },
+                navigationIcon = {
+                    AppIconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
             )
         },
     ) { paddingValues ->
@@ -161,50 +164,40 @@ private fun QRCodeScanScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = AppDimens.PageHeaderM3eHorizontalPadding),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(AppDimens.ScanHeroSize)
-                    .clip(RoundedCornerShape(AppDimens.ScanHeroCorner))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.QrCodeScanner,
-                    contentDescription = HostStrings.scanLogin,
-                    modifier = Modifier.size(AppDimens.ScanIconSize),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(AppDimens.Space28))
-
-            Text(
-                text = HostStrings.scanDesktopCode,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
+            Icon(
+                imageVector = Icons.Default.QrCodeScanner,
+                contentDescription = "扫码登录",
+                modifier = Modifier.size(120.dp),
+                tint = MaterialTheme.colorScheme.primary,
             )
 
-            Spacer(modifier = Modifier.height(AppDimens.Space10))
+            Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = HostStrings.scanDesktopInstructions,
+                text = "扫描电脑端登录二维码",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "在电脑浏览器中打开知乎网站，使用此功能扫描登录二维码",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(AppDimens.Space32))
+            Spacer(modifier = Modifier.height(32.dp))
 
             AppButton(
                 onClick = {
                     if (hasCameraPermission) {
                         val options = ScanOptions().apply {
-                            setPrompt(HostStrings.scanAlignCode)
+                            setPrompt("将登录二维码对准扫描框")
                             setBeepEnabled(false)
                             setDesiredBarcodeFormats(
                                 ScanOptions.QR_CODE,
@@ -216,39 +209,33 @@ private fun QRCodeScanScreen(
                         permissionLauncher.launch(Manifest.permission.CAMERA)
                     }
                 },
-                modifier = Modifier.fillMaxWidth(0.8f),
+                modifier = Modifier
+                    .fillMaxWidth(0.8f)
+                    .height(56.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.QrCodeScanner,
                     contentDescription = null,
-                    modifier = Modifier.size(AppDimens.Space20),
+                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(modifier = Modifier.width(AppDimens.Space8))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (hasCameraPermission) HostStrings.scanStart else HostStrings.scanAllowCamera,
+                    text = if (hasCameraPermission) "开始扫描" else "授权相机权限",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-
-            Spacer(modifier = Modifier.height(AppDimens.Space16))
-
-            Text(
-                text = HostStrings.scanPrivacy,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 
+    // 扫描结果对话框
     if (showResultDialog) {
         QRResultDialog(
             result = scanResult,
             onDismiss = { showResultDialog = false },
             onCopy = { text ->
-                val clipData = ClipData.newPlainText(HostStrings.scanClipLabel, text)
+                val clipData = ClipData.newPlainText("QR扫描结果", text)
                 context.clipboardManager.setPrimaryClip(clipData)
-                userMessages.showShortMessage(HostStrings.copiedToClipboard)
+                userMessages.showShortMessage("已复制到剪贴板")
             },
             onConfirm = { text ->
                 onScanResult(text)
@@ -267,42 +254,48 @@ private fun QRResultDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(HostStrings.scanResult)
+            Text("扫描结果")
         },
         text = {
             Column {
-                Text(HostStrings.scanContents)
-                Spacer(modifier = Modifier.height(AppDimens.Space8))
-                Card(
+                Text("扫描到的内容：")
+                Spacer(modifier = Modifier.height(8.dp))
+                AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = when (LocalUiStyle.current) {
+                            UiStyle.LiquidGlass -> liquidGlassSemanticTokens().segmentedContainer
+                            UiStyle.Miuix -> MaterialTheme.colorScheme.secondaryContainer
+                            UiStyle.Material3 -> MaterialTheme.colorScheme.surfaceVariant
+                        },
                     ),
                 ) {
                     Text(
                         text = result,
-                        modifier = Modifier.padding(AppDimens.Space12),
+                        modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
         },
         confirmButton = {
-            AppTextButton(
-                text = HostStrings.actionOk,
-                onClick = { onConfirm(result) },
-            )
+            Row {
+                AppTextButton(
+                    onClick = { onCopy(result) },
+                ) {
+                    Text("复制")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                AppTextButton(
+                    onClick = { onConfirm(result) },
+                ) {
+                    Text("确定")
+                }
+            }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.Space8)) {
-                AppTextButton(
-                    text = HostStrings.actionCancel,
-                    onClick = onDismiss,
-                )
-                AppTextButton(
-                    text = HostStrings.actionCopy,
-                    onClick = { onCopy(result) },
-                )
+            AppTextButton(onClick = onDismiss) {
+                Text("取消")
             }
         },
     )

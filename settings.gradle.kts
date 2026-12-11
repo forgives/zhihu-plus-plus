@@ -16,7 +16,6 @@
  */
 
 pluginManagement {
-    includeBuild("build-logic")
     repositories {
         google {
             mavenContent {
@@ -30,24 +29,15 @@ pluginManagement {
     }
 }
 
-// Fork（forg 分支）：不使用上游 lock 的源码补丁与本地 Haxe 生成流程，org.tiqian 依赖
-// 直接取 Central snapshot 仓的官方发布制品（合并 dfd19a1f 之前的行为）。
-// gradle/upstream-sources.lock.json、gradle/upstream-patches/ 与 gradle/prepare-upstream-sources.py
-// 保留在仓库但不参与构建；需要恢复补丁模式时参照上游 settings.gradle.kts 历史恢复本段。
-
+buildCache {
+    local {
+        isEnabled = true
+        directory = File(rootDir, ".gradle/build-cache")
+    }
+}
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        exclusiveContent {
-            forRepository {
-                ivy("https://github.com/WebAssembly/binaryen/releases/download") {
-                    name = "Binaryen distributions"
-                    patternLayout { artifact("version_[revision]/binaryen-version_[revision]-[classifier].[ext]") }
-                    metadataSources { artifact() }
-                }
-            }
-            filter { includeModule("com.github.webassembly", "binaryen") }
-        }
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
@@ -56,15 +46,15 @@ dependencyResolutionManagement {
             }
         }
         maven("https://central.sonatype.com/repository/maven-snapshots/") {
-            content { includeGroup("org.tiqian") }
-            mavenContent { snapshotsOnly() }
-        }
-        mavenCentral()
-        maven("https://www.jitpack.io") {
             content {
-                excludeModuleByRegex(Regex.escape("top.yukonga.miuix.kmp"), "miuix-icons(-.*)?")
+                includeGroup("org.tiqian")
+            }
+            mavenContent {
+                snapshotsOnly()
             }
         }
+        mavenCentral()
+        maven("https://www.jitpack.io")
     }
 }
 
@@ -72,28 +62,13 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 rootProject.name = "Zhihu"
 include(":app")
 include(":desktopApp")
-include(":webApp")
-if (System.getProperty("os.name").lowercase().contains("mac")) {
-    include(":macosApp")
-    include(":macosUiDebug")
-}
+include(":macosApp")
+include(":macosUiDebug")
 include(":sentence_embeddings")
 include(":shared")
-include(":shared-core")
-include(":shared-domain")
-include(":shared-editor")
-include(":shared-reading")
-include(":shared-design-system")
-include(":shared-ui-components")
-include(":shared-ui-base")
-include(":shared-feature-feed")
-include(":shared-feature-settings")
-include(":shared-feature-content")
-include(":shared-feature-comments")
 include(":shared-local-db")
-include(":shared-storage-api")
-include(":shared-runtime")
-include(":shared-export")

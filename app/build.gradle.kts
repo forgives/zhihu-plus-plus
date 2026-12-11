@@ -15,40 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import buildlogic.AppendAndroidFullLicenses
-import com.mikepenz.aboutlibraries.plugin.AboutLibrariesTask
+@file:OptIn(ExperimentalEncodingApi::class)
+
+import buildlogic.gitHash
+import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.toolchain.JavaLanguageVersion
 import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.aboutlibraries)
-    alias(libs.plugins.kotlin.plugin.serialization)
-    alias(libs.plugins.kotlin.plugin.compose)
+    id("com.android.application")
+    id("com.mikepenz.aboutlibraries.plugin.android")
+    kotlin("plugin.serialization")
+    kotlin("plugin.compose")
     id("kotlin-parcelize")
-    id("zhihu.formatting")
+    id("org.jlleitschuh.gradle.ktlint")
 }
 
-val signingKey = providers.environmentVariable("signingKey").orNull?.takeIf { it.isNotBlank() }
+ktlint {
+    android.set(true)
+    outputToConsole.set(true)
+    enableExperimentalRules.set(true)
+    filter {
+        exclude("**/generated/**")
+        exclude("**/build/**")
+    }
+}
 
 android {
     namespace = "com.github.zly2006.zhihu"
-    compileSdk {
-        version =
-            release(
-                libs.versions.compileSdk
-                    .get()
-                    .toInt(),
-            ) {
-                minorApiLevel =
-                    libs.versions.compileSdkMinor
-                        .get()
-                        .toInt()
-            }
-    }
-    sourceSets
-        .getByName("main")
-        .assets.directories
-        .add(rootProject.file("shared-export/src/commonMain/resources").path)
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.github.zly2006.zhplus"
@@ -56,6 +52,8 @@ android {
         targetSdk = 35
         versionCode = property("app.versionCode").toString().toIntOrNull() ?: 1
         versionName = property("app.versionName").toString()
+
+        testInstrumentationRunner = "com.github.zly2006.zhihu.ZhihuInstrumentedTestRunner"
     }
 
     flavorDimensions += "version"
@@ -69,6 +67,7 @@ android {
             isDefault = true
             buildConfigField("boolean", "IS_LITE", "true")
             applicationIdSuffix = ".lite"
+//            versionNameSuffix = "-lite"
         }
     }
 
@@ -77,12 +76,18 @@ android {
         localeFilters += listOf("en", "zh")
     }
 
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+        }
+    }
+
     signingConfigs {
-        if (signingKey != null) {
+        if (System.getenv("signingKey") != null) {
             register("env") {
                 storeFile =
                     file("zhihu.jks").apply {
-                        writeBytes(Base64.decode(signingKey))
+                        writeBytes(Base64.decode(System.getenv("signingKey")))
                     }
                 storePassword = System.getenv("keyStorePassword")
                 keyAlias = System.getenv("keyAlias")
@@ -92,21 +97,7 @@ android {
     }
 
     buildTypes {
-        val gitRevision =
-            providers.exec {
-                workingDir(rootProject.projectDir)
-                commandLine("git", "--no-replace-objects", "rev-parse", "--short=7", "HEAD")
-                setEnvironment(environment.filterKeys { !it.startsWith("GIT_") })
-                isIgnoreExitValue = true
-            }
-        val gitHash =
-            if (gitRevision.result.get().exitValue == 0) {
-                gitRevision.standardOutput.asText
-                    .get()
-                    .trim()
-            } else {
-                "unknown"
-            }
+        val gitHash = gitHash(rootProject.projectDir)
         debug {
             buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
             manifestPlaceholders["zhihuBuildType"] = "debug"
@@ -119,24 +110,20 @@ android {
             buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
             manifestPlaceholders["zhihuBuildType"] = "release"
             manifestPlaceholders["zhihuGitHash"] = gitHash
-            if (signingKey != null) {
+            if (System.getenv("signingKey") != null) {
                 signingConfig = signingConfigs["env"]
             }
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
-        targetCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     kotlin {
-        jvmToolchain(
-            libs.versions.jvm
-                .get()
-                .toInt(),
-        )
+        jvmToolchain(21)
     }
     buildFeatures {
-        viewBinding = false
+        viewBinding = true
         buildConfig = true
         compose = true
     }
@@ -150,18 +137,17 @@ android {
                     "META-INF/LICENSE-APACHE-2.0.txt",
                     "META-INF/NOTICE.md",
                 )
-            // Android 的导出和 WebView 从 assets 读取这两个共享文件。
             excludes +=
                 listOf(
-                    "/article_export_template.html",
-                    "/footnotes.js",
                     "META-INF/DEPENDENCIES",
+//                    "META-INF/*.version",
                     "META-INF/**/LICENSE",
                     "META-INF/**/LICENSE.txt",
                     "META-INF/proguard/*",
                     "**.kotlin_module",
                     "kotlin-tooling-metadata.json",
                     "DebugProbesKt.bin",
+//                    "META-INF/*.kotlin_module",
                 )
         }
     }
@@ -182,143 +168,108 @@ android {
     }
 }
 
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    if (name.contains("Debug")) compilerOptions.freeCompilerArgs.add("-Xdebug")
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
+    compilerOptions.freeCompilerArgs.add("-Xdebug")
+}
+
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(
+        javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+        },
+    )
+}
+
+val ktor = "3.5.0"
+val coil = "3.5.0"
+val aboutLibraries = "15.0.0"
+val composeVersion = "1.11.1"
+val jetbrainsLifecycleVersion = "2.10.0"
+val androidxLifecycleVersion = "2.11.0"
+
+// Force material3 to 1.10.0-alpha05，与 shared 模块保持一致。
+// 根因：shared 模块 commonMain 通过 material-kolor 的 strictly 约束解析到 1.10.0-alpha05，
+// 但平台配置和本模块如果没有 force，会各自解析到不同版本（1.9.0 或 1.11.0-alpha07），
+// 导致运行时类冲突或编译时 internal API 不可见。
+configurations.configureEach {
+    resolutionStrategy {
+        force(
+            "org.jetbrains.compose.material3:material3:1.10.0-alpha05",
+            "org.jetbrains.compose.material3:material3-window-size-class:1.10.0-alpha05",
+            "androidx.compose.material3:material3:1.5.0-alpha08",
+            "androidx.compose.material3:material3-android:1.5.0-alpha08",
+            "androidx.compose.material3:material3-window-size-class:1.5.0-alpha08",
+            "androidx.compose.material3:material3-window-size-class-android:1.5.0-alpha08",
+        )
+    }
 }
 
 dependencies {
     implementation(project(":shared"))
-    implementation(project(":shared-core"))
-    implementation(project(":shared-domain"))
-    implementation(project(":shared-runtime"))
-    implementation(project(":shared-design-system"))
-    implementation(project(":shared-ui-components"))
-    implementation(project(":shared-ui-base"))
-    implementation(project(":shared-reading"))
-    implementation(project(":shared-feature-settings"))
-    implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.ktor.client.core.jvm)
-    implementation(libs.ktor.client.android)
-    implementation(libs.ktor.client.content.negotiation.jvm)
-    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("io.ktor:ktor-client-core-jvm:$ktor")
+    implementation("io.ktor:ktor-client-android:$ktor")
+    implementation("io.ktor:ktor-client-content-negotiation-jvm:$ktor")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
+    implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+    implementation("androidx.browser:browser:1.10.0")
 
-    implementation(libs.markdown.renderer)
-    // HRM 的普通正文也会读取 DiagramTheme.Default。
-    runtimeOnly(libs.diagram.core)
+    implementation("me.zly2006.markdown:markdown-renderer:${property("markdown.version")}")
 
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.ktor3.android)
-    implementation(libs.coil.gif)
+    implementation("io.coil-kt.coil3:coil-compose:$coil")
+    implementation("io.coil-kt.coil3:coil-network-ktor3-android:$coil")
+    implementation("io.coil-kt.coil3:coil-gif:$coil")
+    // implementation("io.coil-kt.coil3:coil-svg:$coil")
+    implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
 
-    implementation(libs.zxing.android.embedded)
+    implementation("com.materialkolor:material-kolor:4.1.1")
 
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.core.splashscreen)
-    implementation(libs.jetbrains.lifecycle.runtime.compose)
-    implementation(libs.jetbrains.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.livedata.ktx)
+    implementation("org.jsoup:jsoup:1.22.2")
 
-    implementation(libs.androidx.webkit)
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.jb.compose.runtime)
-    implementation(libs.jb.compose.foundation)
-    implementation(libs.material3)
-    implementation(libs.jb.compose.ui)
-    implementation(libs.jb.compose.ui.graphics)
-    implementation(libs.jb.compose.animation)
-    implementation(libs.jb.compose.animation.core)
-    implementation(libs.jb.compose.components.resources.android)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.material.icons.extended)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.aboutlibraries.compose.m3)
+    // ZXing for QR code scanning
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
+    implementation("androidx.core:core-ktx:1.19.0")
+    // Lifecycle (JetBrains KMP versions)
+    implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:$jetbrainsLifecycleVersion")
+    implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:$jetbrainsLifecycleVersion")
+    // LiveData is Android-specific, keep androidx
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:$androidxLifecycleVersion")
+    // Navigation (JetBrains KMP version)
+    //noinspection GradleDependency
+    implementation("org.jetbrains.androidx.navigation:navigation-compose:2.9.2")
+
+    implementation("androidx.webkit:webkit:1.16.0")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    // Compose (core from JetBrains KMP)
+    implementation("org.jetbrains.compose.runtime:runtime:$composeVersion")
+    implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
+    implementation("org.jetbrains.compose.material3:material3:1.10.0-alpha05")
+    implementation("org.jetbrains.compose.ui:ui:$composeVersion")
+    implementation("org.jetbrains.compose.ui:ui-graphics:$composeVersion")
+    implementation("org.jetbrains.compose.animation:animation:$composeVersion")
+    implementation("org.jetbrains.compose.animation:animation-core:$composeVersion")
+    implementation("org.jetbrains.compose.components:components-resources-android:$composeVersion")
+    // Compose (AndroidX — icons, tooling, test not available from JetBrains yet)
+    implementation(platform("androidx.compose:compose-bom:2026.06.00"))
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("com.mikepenz:aboutlibraries-compose-m3:$aboutLibraries")
     "fullImplementation"(project(":sentence_embeddings"))
-    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2026.06.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 
-    "fullImplementation"(libs.hanlp)
-}
+    // HanLP for Chinese NLP
+    "fullImplementation"("com.hankcs:hanlp:portable-1.8.6")
 
-/** Android 将图表围栏显示为代码，两个包型均可省去解析、布局和绘图库。 */
-val diagramModules =
-    setOf(
-        "diagram-layout",
-        "diagram-layout-android",
-        "diagram-parser",
-        "diagram-parser-android",
-        "diagram-render",
-        "diagram-render-android",
-    )
-configurations.configureEach {
-    if (name.endsWith("RuntimeClasspath")) {
-        diagramModules.forEach { exclude(group = "io.github.huarangmeng", module = it) }
-    }
-}
-
-val androidFullLicenseManifest = layout.buildDirectory.file("generated/android-full-licenses/native.json")
-val prepareAndroidFullLicenseManifest =
-    tasks.register<Exec>("prepareAndroidFullLicenseManifest") {
-        // Cargo 构建已按锁文件取得依赖；许可扫描只读缓存，不编译或另行访问网络。
-        dependsOn(":sentence_embeddings:buildRustLib")
-        val script = layout.projectDirectory.file("tools/android_full_licenses.py")
-        val tokenizer = rootProject.layout.projectDirectory.dir("rs-hf-tokenizer")
-        val sentenceLicense = rootProject.layout.projectDirectory.file("sentence_embeddings/LICENSE")
-        val licenseSupplements = layout.projectDirectory.dir("third-party-licenses/android-full")
-        val python = providers.environmentVariable("ZHIHU_PYTHON").orElse("python3")
-        inputs.files(script, tokenizer.file("Cargo.toml"), tokenizer.file("Cargo.lock"), tokenizer.file("LICENSE"), sentenceLicense)
-        inputs.dir(licenseSupplements)
-        outputs.file(androidFullLicenseManifest)
-        commandLine(
-            python.get(),
-            "-I",
-            script.asFile.absolutePath,
-            "--manifest",
-            tokenizer.file("Cargo.toml").asFile.absolutePath,
-            "--sentence-license",
-            sentenceLicense.asFile.absolutePath,
-            "--license-supplements",
-            licenseSupplements.file("sources.json").asFile.absolutePath,
-            "--target",
-            "aarch64-linux-android",
-            "--target",
-            "x86_64-linux-android",
-            "--output",
-            androidFullLicenseManifest.get().asFile.absolutePath,
-        )
-    }
-
-androidComponents {
-    onVariants(selector().withName("liteRelease")) { variant ->
-        // 通用 APK 压缩各 ABI 的小型原生库，由系统在安装时解压所需的一份。
-        variant.packaging.jniLibs.useLegacyPackaging
-            .set(true)
-        tasks.named<AboutLibrariesTask>("prepareLibraryDefinitionsLiteRelease") {
-            excludeFields.add("Library.description")
-        }
-    }
-    onVariants(selector().withFlavor("version" to "lite")) { variant ->
-        // Lite 按需获取 KaTeX，提椠只绘制用户导入的字体。
-        variant.androidResources.ignoreAssetsPatterns.addAll(
-            "com.hrm.latex.fonts.katex.resources",
-            "LeteSansMath-Regular.otf",
-            "LeteSansMath-Regular.tqmath",
-            "LeteSansMath-Bold.otf",
-            "LeteSansMath-Bold.tqmath",
-        )
-    }
-    onVariants(selector().all()) { variant ->
-        val flavor = variant.productFlavors.single { it.first == "version" }.second
-        val capitalizedName = variant.name.replaceFirstChar(Char::uppercaseChar)
-        if (flavor == "full") {
-            tasks.named<AboutLibrariesTask>("prepareLibraryDefinitions$capitalizedName") {
-                dependsOn(prepareAndroidFullLicenseManifest)
-                inputs.file(androidFullLicenseManifest)
-                doLast(
-                    AppendAndroidFullLicenses(
-                        layout.buildDirectory.file("generated/aboutLibraries/${variant.name}/res/raw/aboutlibraries.json"),
-                        androidFullLicenseManifest,
-                    ),
-                )
-            }
-        }
-    }
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("io.ktor:ktor-client-cio:$ktor")
+    testImplementation("io.ktor:ktor-client-content-negotiation:$ktor")
+    testImplementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
+    //noinspection GradleDependency
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("io.ktor:ktor-client-mock:$ktor")
 }

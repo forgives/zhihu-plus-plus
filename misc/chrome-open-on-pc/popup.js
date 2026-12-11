@@ -1,20 +1,3 @@
-/*
- * Zhihu++ - Free & Ad-Free Zhihu client for all platforms.
- * Copyright (C) 2024-2026, zly2006 <i@zly2006.me>
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU Affero General Public License as published by
- * the Free Software Foundation (version 3 only).
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU Affero General Public License for more details.
- *
- * You should have received a copy of the GNU Affero General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 (() => {
     'use strict';
 
@@ -23,18 +6,14 @@
     const hintEl = document.getElementById('hint');
     const loginButton = document.getElementById('login');
 
-    const message = key => chrome.i18n.getMessage(key);
-    document.documentElement.lang = message('htmlLang');
-    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = message(el.dataset.i18n); });
-
     function show(status, hint) {
-        statusEl.textContent = message(status);
-        hintEl.textContent = hint ? message(hint) : '';
+        statusEl.textContent = status;
+        hintEl.textContent = hint || '';
         loginButton.hidden = true;
     }
 
     function showLogin() {
-        show('loginRequired', 'loginHint');
+        show('请先在浏览器登录知乎', '必须登录与手机相同的知乎账号，登录后点击扩展图标即可直接打开最新内容。');
         loginButton.hidden = false;
     }
 
@@ -113,7 +92,7 @@
         try {
             const collection = await findCollection();
             if (!collection) {
-                show('noCollection', 'noCollectionHint');
+                show('没有找到收藏夹', '请确认浏览器登录的是与手机相同的知乎账号，并先在 Zhihu++ 中点击「在电脑打开」。');
                 return;
             }
             const payload = await request(`/api/v4/collections/${collection.id}/items?offset=0&limit=20`);
@@ -122,12 +101,12 @@
                 .filter((item) => item && item.content)
                 .sort((left, right) => contentTime(right) - contentTime(left))[0];
             if (!newest) {
-                show('emptyCollection', 'emptyCollectionHint');
+                show('收藏夹是空的', '先在 Zhihu++ 中点击「在电脑打开」。');
                 return;
             }
             const href = contentHref(newest.content);
             if (!href) {
-                show('cannotOpen');
+                show('无法打开这条内容');
                 return;
             }
             chrome.tabs.create({ url: href }, () => window.close());
@@ -135,9 +114,9 @@
             if (error.status === 401 || error.status === 403) {
                 showLogin();
             } else if (error.name === 'TimeoutError' || error.name === 'AbortError') {
-                show('timedOut', 'retryHint');
+                show('长时间没有反应', '请检查浏览器是否登录了与手机相同的知乎账号，然后重试。');
             } else {
-                show('readFailed', 'retryHint');
+                show('读取失败', '请检查浏览器是否登录了与手机相同的知乎账号，然后重试。');
             }
         }
     }

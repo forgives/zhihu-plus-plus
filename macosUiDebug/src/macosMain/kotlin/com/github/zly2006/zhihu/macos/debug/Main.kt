@@ -23,7 +23,6 @@
 
 package com.github.zly2006.zhihu.macos.debug
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -54,18 +53,13 @@ import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.github.zly2006.zhihu.account.LoginScreen
-import com.github.zly2006.zhihu.account.createNativeAccountStore
 import com.github.zly2006.zhihu.data.BACKGROUND_UI_DEBUG_DATA_HOME_ENV
 import com.github.zly2006.zhihu.data.macosBackgroundUiDebugDataDirectoryPath
-import com.github.zly2006.zhihu.i18n.APP_LANGUAGE_KEY
+import com.github.zly2006.zhihu.platform.MacosUserMessageHost
 import com.github.zly2006.zhihu.platform.UserMessageDuration
-import com.github.zly2006.zhihu.platform.applySavedAppLanguage
-import com.github.zly2006.zhihu.platform.platformSettingsStore
-import com.github.zly2006.zhihu.runtime.account.LocalZhihuAccountStore
-import com.github.zly2006.zhihu.runtime.platform.showMacosUserMessage
+import com.github.zly2006.zhihu.platform.showMacosUserMessage
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import com.github.zly2006.zhihu.ui.MacosZhihuMain
-import com.github.zly2006.zhihu.ui.components.MacosUserMessageHost
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.serialization.json.Json
@@ -154,12 +148,8 @@ fun main(args: Array<String>) {
             "Cannot open the UI debug protocol stream"
         }
 
-        val settings = platformSettingsStore()
-        settings.putString(APP_LANGUAGE_KEY, "zh")
-        applySavedAppLanguage(settings)
         val uiTest = SkikoComposeUiTest(width = 1280, height = 900)
         val backController = BackgroundBackController()
-        val accountStore = createNativeAccountStore()
         try {
             uiTest.runTest {
                 setContent {
@@ -170,20 +160,18 @@ fun main(args: Array<String>) {
                     SideEffect {
                         backController.connect(navigationEventDispatcherOwner)
                     }
-                    CompositionLocalProvider(LocalZhihuAccountStore provides accountStore) {
-                        if (rootName == "login") {
-                            ZhihuTheme {
-                                MacosUserMessageHost {
-                                    LoginScreen(
-                                        onLoginComplete = {},
-                                    )
-                                }
+                    if (rootName == "login") {
+                        ZhihuTheme {
+                            MacosUserMessageHost {
+                                LoginScreen(
+                                    onLoginComplete = {},
+                                )
                             }
-                        } else {
-                            ZhihuTheme {
-                                MacosUserMessageHost {
-                                    MacosZhihuMain()
-                                }
+                        }
+                    } else {
+                        ZhihuTheme {
+                            MacosUserMessageHost {
+                                MacosZhihuMain()
                             }
                         }
                     }
@@ -233,7 +221,6 @@ fun main(args: Array<String>) {
             }
         } finally {
             backController.close()
-            accountStore.close()
         }
     } finally {
         unsetenv(BACKGROUND_UI_DEBUG_DATA_HOME_ENV)

@@ -18,8 +18,21 @@
 package com.github.zly2006.zhihu.viewmodel.local
 
 import android.content.Context
-import androidx.room3.Room
+import androidx.room.Room
 
-fun openLocalContentDatabase(context: Context, name: String): LocalContentDatabase = buildLocalContentDatabase(
-    Room.databaseBuilder<RoomLocalContentDatabase>(context.applicationContext, name),
-)
+private const val LOCAL_CONTENT_DATABASE_NAME = "local_content_database"
+
+@Volatile
+private var localContentDatabase: LocalContentDatabase? = null
+
+fun getLocalContentDatabase(context: Context): LocalContentDatabase =
+    localContentDatabase ?: synchronized(LocalContentDatabase::class) {
+        localContentDatabase ?: buildLocalContentDatabase(
+            Room.databaseBuilder<LocalContentDatabase>(
+                context.applicationContext,
+                LOCAL_CONTENT_DATABASE_NAME,
+            ),
+        ).also {
+            localContentDatabase = it
+        }
+    }

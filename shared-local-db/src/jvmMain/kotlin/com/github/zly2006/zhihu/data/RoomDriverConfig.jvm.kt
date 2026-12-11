@@ -17,9 +17,11 @@
 
 package com.github.zly2006.zhihu.data
 
-import androidx.room3.RoomDatabase
+import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
-/** JVM/桌面使用 BundledSQLiteDriver 自带的原生 SQLite。 */
+/**
+ * JVM/Desktop: use BundledSQLiteDriver for bundled native SQLite.
+ */
 actual fun <T : RoomDatabase> RoomDatabase.Builder<T>.applyPlatformDriver(): RoomDatabase.Builder<T> =
     setDriver(BundledSQLiteDriver())

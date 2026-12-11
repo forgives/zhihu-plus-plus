@@ -1,4 +1,4 @@
-# AIGC 标记服务协作说明
+# AIGC Vote Server Instructions
 
 ## 数据迁移
 
