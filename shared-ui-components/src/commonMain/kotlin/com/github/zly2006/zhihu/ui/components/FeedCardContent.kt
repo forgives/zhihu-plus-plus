@@ -162,7 +162,8 @@ internal fun FeedCardContent(
         val titleStyle = if (isMiuix) {
             LocalAppSkinTokens.current.title4.copy(fontWeight = FontWeight.SemiBold)
         } else {
-            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            // 旧排版：16sp 加粗标题。
+            MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
         }
         val scaledTitleLineHeight = if (titleStyle.lineHeight == TextUnit.Unspecified) {
             TextUnit.Unspecified
@@ -196,7 +197,7 @@ internal fun FeedCardContent(
                     lineHeight = 14.sp * fontSizePercent / 100 * lineHeightPercent / 100,
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -283,7 +284,7 @@ internal fun FeedCardContent(
                             text = item.feed.plainSearchText(details),
                             style = if (isMiuix) LocalAppSkinTokens.current.footnote2 else MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

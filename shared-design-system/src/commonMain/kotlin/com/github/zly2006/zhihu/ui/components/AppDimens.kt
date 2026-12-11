@@ -63,7 +63,7 @@ object AppDimens {
 
     val FeedCardHorizontalPaddingM3e = 16.dp
     val FeedCardHorizontalPaddingMiuix = 12.dp
-    val FeedCardVerticalSpacingM3e = 6.dp
+    val FeedCardVerticalSpacingM3e = 8.dp
     val FeedCardVerticalSpacingMiuix = 6.dp
     val FeedCardContentHorizontalPadding = 16.dp
     val FeedCardContentTopPadding = 12.dp

@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -312,16 +313,12 @@ fun FeedItemSurface(
 
     val containerColor = containerTint.compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
     val colors = CardDefaults.cardColors(containerColor = containerColor)
-    val elevation = CardDefaults.cardElevation(defaultElevation = AppDimens.ElevationNone)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    // 旧 Material3：卡片内容 8dp 均匀内距，密度更高。
     val cardModifier = modifier.fillMaxWidth().padding(horizontal = resolvedHorizontalPadding, vertical = AppDimens.FeedCardVerticalSpacingM3e)
     val cardBody: @Composable ColumnScope.() -> Unit = {
         Column(
-            Modifier.padding(
-                start = AppDimens.FeedCardContentHorizontalPadding,
-                top = AppDimens.FeedCardContentTopPadding,
-                end = AppDimens.FeedCardContentHorizontalPadding,
-                bottom = AppDimens.FeedCardContentBottomPadding,
-            ),
+            Modifier.padding(8.dp),
         ) {
             CompositionLocalProvider(LocalFeedItemSurfaceColor provides containerColor) {
                 content()

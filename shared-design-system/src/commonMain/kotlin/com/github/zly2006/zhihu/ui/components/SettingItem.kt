@@ -42,7 +42,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.CardColors
@@ -50,11 +49,8 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.DropdownMenuPopupPositionProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -95,6 +91,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.util.ProvideContentColorTextStyle
 import kotlinx.coroutines.delay
 
@@ -191,9 +188,9 @@ fun SettingItemGroup(
                 text = title,
                 modifier = Modifier
                     .padding(
-                        start = AppDimens.SettingRowHorizontalPadding,
+                        start = AppDimens.Space8,
                         top = AppDimens.ElevationNone,
-                        end = AppDimens.SettingRowHorizontalPadding,
+                        end = AppDimens.Space8,
                         bottom = AppDimens.SectionLabelBottomPadding,
                     ).semantics { heading() },
                 style = MaterialTheme.typography.labelLarge,
@@ -205,7 +202,8 @@ fun SettingItemGroup(
 
         Layout(
             content = content,
-            modifier = Modifier.clip(MaterialTheme.shapes.large),
+            // 旧 Material3：分组整体 16dp 圆角，行间 2dp，行卡片落在页面背景上。
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
         ) { measurables, constraints ->
             val sortableHeight = measurables
                 .filter { it.layoutId == SortableCheckRowLayoutId }
@@ -220,7 +218,7 @@ fun SettingItemGroup(
                     },
                 )
             }
-            val spacing = ListItemDefaults.SegmentedGap.roundToPx()
+            val spacing = AppDimens.Space2.roundToPx()
             val baseItemHeight = AppDimens.TouchTarget.toPx()
 
             var yPosition = 0
@@ -255,9 +253,9 @@ fun SettingItemGroup(
             Column(
                 modifier = Modifier.padding(
                     start = AppDimens.SettingGroupFooterPadding,
-                    top = AppDimens.Space16,
+                    top = AppDimens.Space12,
                     end = AppDimens.SettingGroupFooterPadding,
-                    bottom = AppDimens.SettingGroupFooterPadding,
+                    bottom = AppDimens.Space4,
                 ),
             ) {
                 ProvideContentColorTextStyle(
@@ -557,13 +555,14 @@ fun SettingItem(
     bottomAction: (@Composable () -> Unit)? = null,
     checked: Boolean? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
-    shape: Shape = ListItemDefaults.shapes().shape,
+    // 旧 Material3 视觉：行卡片 4dp 圆角、surfaceBright 底色。
+    shape: Shape = RoundedCornerShape(4.dp),
     iconShape: Shape = RoundedCornerShape(AppDimens.SettingIconCornerRadius),
     colors: CardColors = CardColors(
-        containerColor = appGroupedCardColor(),
+        containerColor = MaterialTheme.colorScheme.surfaceBright,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        disabledContainerColor = ListItemDefaults.segmentedColors().disabledContainerColor,
-        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
+        disabledContentColor = MaterialTheme.colorScheme.outlineVariant,
     ),
     enabled: Boolean = true,
     settingKey: String? = null,
@@ -600,10 +599,10 @@ fun SettingItem(
     }
     val leadingContent: (@Composable () -> Unit)? = icon?.let { content ->
         {
+            // 旧 Material3：图标直接呈现，无彩色底块。
             Surface(
                 modifier = Modifier.size(AppDimens.SettingRowIconSize),
-                shape = iconShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = Color.Transparent,
                 contentColor = if (enabled) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -616,91 +615,8 @@ fun SettingItem(
             }
         }
     }
-    val trailingContent: (@Composable () -> Unit)? = when {
-        endAction != null -> endAction
-        onClick != null -> {
-            {
-                AppIcon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(AppDimens.SettingChevronSize),
-                    tint = if (enabled) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        colors.disabledContentColor
-                    },
-                )
-            }
-        }
-        else -> null
-    }
-    if (checked != null && onCheckedChange != null && bottomAction == null && contentModifier == Modifier) {
-        SegmentedListItem(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier.highlightSetting(
-                settingKey = settingKey,
-                highlightedKey = highlightedKey,
-                onPositioned = onPositioned,
-                bringIntoViewRequester = bringIntoViewRequester,
-                shape = shape,
-            ),
-            enabled = enabled,
-            shapes = ListItemDefaults.shapes(shape = shape, selectedShape = shape),
-            colors = ListItemDefaults.segmentedColors(
-                containerColor = colors.containerColor,
-                contentColor = colors.contentColor,
-                supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledContainerColor = colors.disabledContainerColor,
-                disabledContentColor = colors.disabledContentColor,
-                disabledSupportingContentColor = colors.disabledContentColor,
-                disabledTrailingContentColor = colors.disabledContentColor,
-                selectedContainerColor = colors.containerColor,
-                selectedContentColor = colors.contentColor,
-                selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
-            contentPadding = ListItemDefaults.ContentPadding,
-            verticalAlignment = Alignment.CenterVertically,
-            leadingContent = leadingContent,
-            supportingContent = description,
-            trailingContent = trailingContent,
-            content = title,
-        )
-        return
-    }
-    // 底部滑杆/输入框必须保留整行宽度；有整行动作且没有底部控件时直接交给官方分段列表项。
-    if (onClick != null && bottomAction == null && contentModifier == Modifier) {
-        SegmentedListItem(
-            onClick = onClick,
-            modifier = modifier.highlightSetting(
-                settingKey = settingKey,
-                highlightedKey = highlightedKey,
-                onPositioned = onPositioned,
-                bringIntoViewRequester = bringIntoViewRequester,
-                shape = shape,
-            ),
-            enabled = enabled,
-            shapes = ListItemDefaults.shapes(shape = shape),
-            colors = ListItemDefaults.segmentedColors(
-                containerColor = colors.containerColor,
-                contentColor = colors.contentColor,
-                supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledContainerColor = colors.disabledContainerColor,
-                disabledContentColor = colors.disabledContentColor,
-                disabledSupportingContentColor = colors.disabledContentColor,
-                disabledTrailingContentColor = colors.disabledContentColor,
-            ),
-            contentPadding = ListItemDefaults.ContentPadding,
-            verticalAlignment = Alignment.CenterVertically,
-            leadingContent = leadingContent,
-            supportingContent = description,
-            trailingContent = trailingContent?.let { content ->
-                { ProvideTextStyle(MaterialTheme.typography.bodyLarge, content) }
-            },
-            content = title,
-        )
-        return
-    }
+    // 旧 Material3 行没有行尾箭头；仅保留显式 endAction。
+    val trailingContent: (@Composable () -> Unit)? = endAction
     val compoundModifier = if (checked != null && onCheckedChange != null) {
         modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
     } else {
@@ -742,10 +658,11 @@ fun SettingItem(
         Column(
             contentModifier.padding(
                 horizontal = AppDimens.SettingRowHorizontalPadding,
-                vertical = AppDimens.FeedCardContentTopPadding,
+                vertical = AppDimens.Space12,
             ),
         ) {
             Row(
+                modifier = Modifier.heightIn(min = AppDimens.TouchTarget),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.SettingRowIconSpacing),
             ) {
@@ -757,7 +674,7 @@ fun SettingItem(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     ProvideContentColorTextStyle(
-                        textStyle = MaterialTheme.typography.bodyLarge,
+                        textStyle = MaterialTheme.typography.titleMedium,
                         contentColor = if (enabled) {
                             colors.contentColor
                         } else {
@@ -775,7 +692,7 @@ fun SettingItem(
                                 colors.disabledContentColor
                             },
                         ) {
-                            description()
+                            it()
                         }
                     }
                 }
