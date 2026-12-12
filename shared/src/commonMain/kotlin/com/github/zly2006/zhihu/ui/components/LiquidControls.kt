@@ -73,6 +73,7 @@ internal expect fun LiquidSlider(
 @Composable
 internal expect fun LiquidNavigationBar(
     items: List<AppNavigationItem>,
+    iconOnly: Boolean,
 )
 
 @Composable

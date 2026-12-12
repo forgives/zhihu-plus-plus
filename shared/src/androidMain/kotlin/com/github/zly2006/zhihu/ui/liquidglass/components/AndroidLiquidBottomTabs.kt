@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -84,6 +85,7 @@ fun AndroidLiquidBottomTabs(
     onTabSelected: (index: Int) -> Unit,
     tabsCount: Int,
     modifier: Modifier = Modifier,
+    height: Dp = 64.dp,
     backdrop: Backdrop = rememberDefaultLiquidBackdrop(),
     isLightTheme: Boolean = !ThemeManager.isDarkTheme(),
     content: @Composable RowScope.() -> Unit,
@@ -209,7 +211,7 @@ fun AndroidLiquidBottomTabs(
                     },
                     onDrawSurface = { drawRect(containerColor) },
                 ).then(interactiveHighlight.modifier)
-                .height(64f.dp)
+                .height(height)
                 .fillMaxWidth()
                 .padding(4f.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +248,7 @@ fun AndroidLiquidBottomTabs(
                         },
                         onDrawSurface = { drawRect(containerColor) },
                     ).then(interactiveHighlight.modifier)
-                    .height(56f.dp)
+                    .height(height - 8.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 4f.dp)
                     .graphicsLayer(colorFilter = ColorFilter.tint(accentColor)),
@@ -312,7 +314,7 @@ fun AndroidLiquidBottomTabs(
                         )
                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
                     },
-                ).height(56f.dp)
+                ).height(height - 8.dp)
                 .fillMaxWidth(1f / tabsCount),
         )
     }

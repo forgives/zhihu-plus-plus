@@ -147,6 +147,7 @@ internal actual fun LiquidSlider(
 @Composable
 internal actual fun LiquidNavigationBar(
     items: List<AppNavigationItem>,
+    iconOnly: Boolean,
 ) {
     if (items.isEmpty()) return
     val currentItems by rememberUpdatedState(items)
@@ -166,6 +167,7 @@ internal actual fun LiquidNavigationBar(
         selectedTabIndex = readSelection,
         onTabSelected = onDragSelection,
         tabsCount = items.size,
+        height = if (iconOnly) 56.dp else 64.dp,
         modifier = Modifier
             .padding(horizontal = 20.dp)
             .padding(top = 12.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp),
@@ -177,19 +179,21 @@ internal actual fun LiquidNavigationBar(
             ) {
                 Icon(
                     imageVector = if (item.selected) item.icon else item.unselectedIcon,
-                    contentDescription = null,
+                    contentDescription = if (iconOnly) item.label else null,
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(26.dp),
                 )
-                Text(
-                    text = item.label,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!iconOnly) {
+                    Text(
+                        text = item.label,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

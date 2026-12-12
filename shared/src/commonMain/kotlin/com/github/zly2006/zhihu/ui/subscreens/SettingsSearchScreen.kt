@@ -217,6 +217,7 @@ private val settingsSearchEntries = buildList {
             ),
         ),
     )
+    add(appearanceEntry("appearance.bottomBarIconOnly", "底部导航栏纯图标模式", "隐藏导航文字，仅保留图标并缩小导航栏高度。", BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY, listOf("纯图标", "底栏", "隐藏文字", "导航栏高度")))
     add(appearanceEntry("appearance.shareAction", "分享操作", "设置分享按钮默认复制、分享或询问。", "shareAction", listOf("复制链接", "分享链接", "分享按钮")))
     add(appearanceEntry("appearance.showSearchHotSearch", "搜索界面显示热搜", "控制搜索页空查询时是否展示热搜。", "showSearchHotSearch", listOf("热搜")))
     add(appearanceEntry("appearance.showSearchHistory", "记录并显示搜索历史", "控制搜索历史记录和展示。", "showSearchHistory", listOf("搜索记录", "历史记录", "清除搜索历史")))

@@ -158,6 +158,7 @@ import com.github.zly2006.zhihu.ui.components.NoOpPagerNestedScrollConnection
 import com.github.zly2006.zhihu.ui.components.ReadingPlayerBar
 import com.github.zly2006.zhihu.ui.components.ReadingQueueSheet
 import com.github.zly2006.zhihu.ui.subscreens.AppearanceSettingsScreen
+import com.github.zly2006.zhihu.ui.subscreens.BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY
 import com.github.zly2006.zhihu.ui.subscreens.BlockedFeedHistoryScreen
 import com.github.zly2006.zhihu.ui.subscreens.ColorSchemeScreen
 import com.github.zly2006.zhihu.ui.subscreens.ContentFilterSettingsScreen
@@ -258,6 +259,9 @@ fun ZhihuMain(
     val readingPlayer = rememberReadingPlayerController()
     val readingPlayerState by readingPlayer.state
     val settings = rememberSettingsStore()
+    val bottomBarIconOnly by rememberObservedSetting(settings, BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY) {
+        getBoolean(BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY, false)
+    }
 
     /** 右侧详情独立持有返回栈；栏内导航保留上级，从左侧重新选项时清空。 */
     val paneStateHolder = rememberSaveableStateHolder()
@@ -648,6 +652,7 @@ fun ZhihuMain(
                                                 )
                                             },
                                             bottomPadding = bottomPadding,
+                                            iconOnly = bottomBarIconOnly,
                                             isDarkTheme = isDarkTheme,
                                         )
                                     }

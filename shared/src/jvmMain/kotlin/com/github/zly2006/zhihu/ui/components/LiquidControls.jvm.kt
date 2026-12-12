@@ -41,6 +41,7 @@ internal actual fun LiquidSlider(
 @Composable
 internal actual fun LiquidNavigationBar(
     items: List<AppNavigationItem>,
+    iconOnly: Boolean,
 ): Unit = error("JVM 平台暂不支持 Liquid Glass 底部导航栏渲染")
 
 @Composable

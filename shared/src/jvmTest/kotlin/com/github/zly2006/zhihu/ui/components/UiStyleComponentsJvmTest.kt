@@ -40,9 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -54,13 +57,56 @@ import com.github.zly2006.zhihu.theme.UiStyle
 import com.github.zly2006.zhihu.theme.ZhihuTheme
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class UiStyleComponentsJvmTest {
     @AfterTest
     fun tearDown() {
         ThemeManager.load(ThemeSnapshot())
+    }
+
+    @Test
+    fun iconOnlyNavigation_hidesLabelsShrinksAndPreservesSelection() = runComposeUiTest {
+        var style by mutableStateOf(UiStyle.Material3)
+        var iconOnly by mutableStateOf(false)
+        var accountSelected by mutableStateOf(false)
+        setContent {
+            ZhihuTheme {
+                CompositionLocalProvider(LocalUiStyle provides style) {
+                    AppMainNavigationBar(
+                        items = listOf(
+                            AppNavigationItem("主页", Icons.Filled.Home, selected = !accountSelected, tag = "home", onClick = { accountSelected = false }),
+                            AppNavigationItem("账号", Icons.Filled.ManageAccounts, selected = accountSelected, tag = "account", onClick = { accountSelected = true }),
+                        ),
+                        bottomPadding = 24.dp,
+                        isDarkTheme = false,
+                        iconOnly = iconOnly,
+                    )
+                }
+            }
+        }
+        for (targetStyle in listOf(UiStyle.Material3, UiStyle.Miuix)) {
+            runOnIdle {
+                style = targetStyle
+                iconOnly = false
+            }
+            onNodeWithText("主页").assertIsDisplayed()
+            val labeledHeight = onNodeWithTag("home").fetchSemanticsNode().boundsInRoot.height
+            runOnIdle { iconOnly = true }
+            onNodeWithText("主页").assertDoesNotExist()
+            onNodeWithText("账号").assertDoesNotExist()
+            onNodeWithTag("home").assertContentDescriptionEquals("主页")
+            onNodeWithTag("account").assertContentDescriptionEquals("账号").performClick().assertIsSelected()
+            val compactHeight = onNodeWithTag("home").fetchSemanticsNode().boundsInRoot.height
+            assertTrue(compactHeight < labeledHeight, "$targetStyle 的纯图标模式应缩小导航项高度")
+            assertEquals(48.dp.value * density.density, compactHeight, 1f)
+            runOnIdle { iconOnly = false }
+            onNodeWithText("主页").assertIsDisplayed()
+            onNodeWithTag("account").assertIsSelected()
+        }
     }
 
     @Test

@@ -94,6 +94,7 @@ URL 解析集中在 `resolveContent()`。支持知乎问题、回答、文章、
 | `startDestination` | 应用启动默认页面 | 主 pager 初始页 | 只允许选择已显示的底栏项 |
 | `bottomBarTapScrollToTop` | 点击底栏回到顶部/刷新 | 选中 tab 再点时触发 scroll/refresh | 双击由 UI 测试用 `&&` 连续 adb 才可靠 |
 | `autoHideTopBar` | 滚动时自动隐藏顶栏 | 主 tab 页顶栏可见性 | 复用底栏滚动信号 |
+| `bottomBarIconOnly` | 底部导航栏纯图标模式 | 隐藏导航文字并缩小底栏高度 | 默认关闭；保留图标无障碍名称与原有点击行为 |
 | `autoHideBottomBar` | 滚动时自动隐藏底栏 | 主 tab 页底栏可见性 | 只在 `MainTabs` 显示 |
 | `shareActionMode` | 分享操作 | 分享按钮默认行为 | `ask` / `copy` / `share` |
 | `showSearchHotSearch` | 搜索界面显示热搜 | 空搜索页内容 | 搜索页空查询状态读取 |

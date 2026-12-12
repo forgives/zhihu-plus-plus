@@ -17,10 +17,13 @@
 
 package com.github.zly2006.zhihu.ui.components
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.github.zly2006.zhihu.theme.LocalUiBackdrop
 import com.github.zly2006.zhihu.theme.LocalUiStyle
 import com.github.zly2006.zhihu.theme.UiStyle
+import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
@@ -48,18 +52,21 @@ fun AppMainNavigationBar(
     items: List<AppNavigationItem>,
     bottomPadding: Dp,
     isDarkTheme: Boolean,
+    iconOnly: Boolean = false,
 ) {
+    val barHeight = if (iconOnly) 48.dp else 64.dp
     when (LocalUiStyle.current) {
         UiStyle.Material3 -> {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.height(64.dp + bottomPadding),
+                modifier = Modifier.height(barHeight + bottomPadding),
+                windowInsets = if (iconOnly) WindowInsets(bottom = bottomPadding) else NavigationBarDefaults.windowInsets,
             ) {
                 items.forEach { item ->
                     NavigationBarItem(
                         selected = item.selected,
                         onClick = item.onClick,
-                        label = { Text(item.label) },
+                        label = if (iconOnly) null else ({ Text(item.label) }),
                         alwaysShowLabel = true,
                         colors = if (!isDarkTheme) {
                             NavigationBarItemDefaults.colors().copy(
@@ -70,7 +77,7 @@ fun AppMainNavigationBar(
                         } else {
                             NavigationBarItemDefaults.colors()
                         },
-                        icon = { Icon(item.icon, contentDescription = null) },
+                        icon = { Icon(item.icon, contentDescription = if (iconOnly) item.label else null) },
                         modifier = Modifier.testTag(item.tag),
                     )
                 }
@@ -80,8 +87,12 @@ fun AppMainNavigationBar(
             val backdrop = LocalUiBackdrop.current
             MiuixNavigationBar(
                 modifier = Modifier
-                    .height(64.dp + bottomPadding)
-                    .then(backdrop.chromeSurface(floating = false)),
+                    .height(barHeight + bottomPadding)
+                    .then(backdrop.chromeSurface(floating = false))
+                    .then(if (iconOnly) Modifier.padding(bottom = bottomPadding) else Modifier),
+                showDivider = !iconOnly,
+                defaultWindowInsetsPadding = !iconOnly,
+                mode = if (iconOnly) NavigationBarDisplayMode.IconOnly else NavigationBarDisplayMode.IconAndText,
                 color = if (backdrop.isActive) Color.Transparent else MiuixTheme.colorScheme.surface,
             ) {
                 items.forEach { item ->
@@ -90,13 +101,13 @@ fun AppMainNavigationBar(
                         onClick = item.onClick,
                         icon = item.icon,
                         label = item.label,
-                        modifier = Modifier.testTag(item.tag),
+                        modifier = Modifier.testTag(item.tag).then(if (iconOnly) Modifier.height(barHeight) else Modifier),
                     )
                 }
             }
         }
         UiStyle.LiquidGlass -> {
-            LiquidNavigationBar(items = items)
+            LiquidNavigationBar(items = items, iconOnly = iconOnly)
         }
     }
 }

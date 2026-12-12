@@ -130,6 +130,7 @@ import com.github.zly2006.zhihu.ui.components.normalizedAnswerSwitchSensitivity
 import com.github.zly2006.zhihu.ui.components.pageTurnViewportWithGuide
 import com.github.zly2006.zhihu.ui.components.rememberPageTurnTarget
 import com.github.zly2006.zhihu.ui.isLegacyWebViewSupported
+import com.github.zly2006.zhihu.ui.rememberObservedSetting
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -169,6 +170,7 @@ const val APPEARANCE_SETTINGS_LANDSCAPE_LIST_DETAIL_TAG = "appearanceSettings.la
 const val APPEARANCE_SETTINGS_UI_STYLE_TAG = "appearanceSettings.uiStyle"
 
 const val START_DESTINATION_PREFERENCE_KEY = "startDestination"
+const val BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY = "bottomBarIconOnly"
 const val BOTTOM_BAR_ITEMS_PREFERENCE_KEY = "bottom_bar_items"
 const val BOTTOM_BAR_ITEM_ORDER_PREFERENCE_KEY = "bottom_bar_item_order"
 const val COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY = "collectionDirectBrowse"
@@ -1463,6 +1465,23 @@ fun AppearanceSettingsScreen(
                     settingKey = COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY,
                     highlightedKey = settingKey,
                     bringIntoViewRequester = requesterFor(COLLECTION_DIRECT_BROWSE_PREFERENCE_KEY),
+                )
+
+                var iconOnly by rememberObservedSetting(settings, BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY) {
+                    getBoolean(BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY, false)
+                }
+                SettingItemWithSwitch(
+                    modifier = Modifier.testTag("appearanceSettings.bottomBarIconOnly"),
+                    title = { Text("底部导航栏纯图标模式") },
+                    description = { Text("隐藏主页、热榜等导航文字，仅保留图标并缩小导航栏高度。") },
+                    checked = iconOnly,
+                    onCheckedChange = {
+                        iconOnly = it
+                        settings.putBoolean(BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY, it)
+                    },
+                    settingKey = BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY,
+                    highlightedKey = settingKey,
+                    bringIntoViewRequester = requesterFor(BOTTOM_BAR_ICON_ONLY_PREFERENCE_KEY),
                 )
 
                 val tapToRefresh = remember { mutableStateOf(settings.getBoolean("bottomBarTapScrollToTop", true)) }
